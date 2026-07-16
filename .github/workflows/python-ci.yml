@@ -25,4 +25,4 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements-ci.txt
       - run: python -m compileall -q src tests ImageEnhancement.py
-      - run: pytest -q
+      - run: python -m pytest -q

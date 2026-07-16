@@ -178,7 +178,7 @@ Run the repository check locally:
 
 ```bash
 python -m pip install -r requirements-ci.txt
-pytest -q
+python -m pytest -q
 ```
 
 The lightweight suite compiles every Python file and tests deterministic splitting, split isolation, DIP shape and type preservation, both edge detectors, invalid edge modes, morphology validation, and PIL conversion. It does not download CIFAR-10, initialize ResNet-50, or require a GPU.
