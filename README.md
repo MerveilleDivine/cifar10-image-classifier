@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MerveilleDivine/Image_Classifier/actions/workflows/python-ci.yml">
-    <img src="https://github.com/MerveilleDivine/Image_Classifier/actions/workflows/python-ci.yml/badge.svg" alt="Python CI" />
+  <a href="https://github.com/MerveilleDivine/cifar10-image-classifier/actions/workflows/python-ci.yml">
+    <img src="https://github.com/MerveilleDivine/cifar10-image-classifier/actions/workflows/python-ci.yml/badge.svg" alt="Python CI" />
   </a>
 </p>
 
@@ -81,8 +81,8 @@ The module also exposes Canny and Sobel edge-detection helpers for further exper
 ## Quick start
 
 ```bash
-git clone https://github.com/MerveilleDivine/Image_Classifier.git
-cd Image_Classifier
+git clone https://github.com/MerveilleDivine/cifar10-image-classifier.git
+cd cifar10-image-classifier
 
 python -m venv .venv
 source .venv/bin/activate
@@ -168,7 +168,7 @@ The GitHub Actions workflow runs the same check with Python 3.11 on pushes and p
 ## Repository map
 
 ```text
-Image_Classifier/
+cifar10-image-classifier/
 ├── .github/workflows/python-ci.yml
 ├── assets/readme-banner.svg
 ├── models/.gitkeep
