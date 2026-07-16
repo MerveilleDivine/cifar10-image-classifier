@@ -10,7 +10,7 @@
 
 # CIFAR-10 Image Classifier
 
-A modular computer-vision project that fine-tunes ResNet-50 on CIFAR-10 and compares ordinary test images with inputs transformed through a digital image-processing pipeline.
+A reproducible computer-vision project that adapts and fine-tunes ResNet-50 for CIFAR-10, then compares original images with inputs transformed through a validated digital image-processing pipeline.
 
 The project began as a Computer Vision course experiment. I later separated the original script into distinct modules for configuration, data loading, image processing, model construction, training, evaluation, and Gradio inference.
 
@@ -19,25 +19,29 @@ The project began as a Computer Vision course experiment. I later separated the 
 | Item | Current state |
 |---|---|
 | Dataset | CIFAR-10 |
-| Model | ResNet-50 with ImageNet initialization |
-| Best recorded validation accuracy | **84.27% after 39 epochs** |
-| Evaluation | Accuracy, weighted F1, and per-class report |
-| Interactive inference | Gradio, with optional DIP preprocessing |
-| Checkpoint | Not committed; train locally or provide a compatible checkpoint |
-| Verification | Python compilation check through pytest and GitHub Actions |
+| Model | ResNet-50 with ImageNet initialization and a CIFAR-adapted input stem |
+| Historical result | **84.27% validation accuracy after 39 epochs** on the original experiment |
+| Data protocol | Deterministic 45,000 / 5,000 train-validation split; official test set reserved for final reporting |
+| Evaluation | Accuracy, weighted F1, per-class report, metrics JSON, and confusion matrices |
+| Interactive inference | Side-by-side original and DIP predictions in Gradio |
+| Checkpoint | Versioned weights plus architecture, classes, epoch, accuracy, and training configuration |
+| Verification | 13 lightweight functional tests on Python 3.10 and 3.12 |
 
-The 84.27% figure belongs to the original recorded experiment. The refactored pipeline is ready to rerun, but final raw-versus-DIP metrics have not yet been published from that rerun.
+The 84.27% figure belongs to the original experiment and is retained as historical context. The current `resnet50-cifar10-v2` architecture preserves more spatial detail from 32x32 images and uses a proper validation split, so it needs a fresh training run before new raw-versus-DIP metrics are published.
 
 ## What the pipeline does
 
-- downloads and prepares CIFAR-10;
+- downloads CIFAR-10 and creates a seeded train-validation split without using the official test set for checkpoint selection;
 - augments training images with crop, flip, colour, rotation, affine, AutoAugment, and random erasing transforms;
+- keeps validation and test transforms free of random augmentation;
 - applies ImageNet normalization;
-- fine-tunes the later ResNet-50 layers and classification head;
-- saves the best checkpoint by validation accuracy;
+- adapts ResNet-50's first convolution and removes the ImageNet max-pool for 32x32 inputs;
+- fine-tunes the input stem, later ResNet layers, and classification head;
+- seeds Python, NumPy, PyTorch, and DataLoader workers;
+- saves the best versioned checkpoint by validation accuracy;
 - evaluates the best checkpoint on ordinary and DIP-transformed test sets;
-- reports accuracy, weighted F1, and per-class metrics;
-- serves top-three predictions through a Gradio interface.
+- exports accuracy, weighted F1, per-class metrics, checkpoint metadata, and confusion matrices;
+- compares top-three original and DIP predictions through a Gradio interface.
 
 ## Architecture
 
@@ -58,12 +62,14 @@ Responsibilities are kept separate so training does not depend on the UI and ima
 | Module | Responsibility |
 |---|---|
 | `src/config.py` | Shared paths, class names, and training defaults |
-| `src/data_loaders.py` | CIFAR-10 datasets, augmentation, normalization, and loaders |
-| `src/dip.py` | Enhancement, segmentation, edge detection, and morphology helpers |
-| `src/model.py` | ResNet-50 construction and checkpoint loading |
-| `src/train.py` | Training loop, scheduling, checkpoint selection, and final evaluation |
-| `src/evaluate.py` | Accuracy, weighted F1, and classification reports |
-| `src/app.py` | Gradio prediction interface |
+| `src/data_loaders.py` | Disjoint datasets, augmentation, normalization, seeded loaders, and the reserved test sets |
+| `src/splits.py` | Pure deterministic train-validation index splitting |
+| `src/reproducibility.py` | Python, NumPy, PyTorch, CUDA, and DataLoader worker seeding |
+| `src/dip.py` | Validated enhancement, segmentation, edge detection, morphology, and PIL conversion |
+| `src/model.py` | CIFAR-adapted ResNet-50 and versioned checkpoint save/load validation |
+| `src/train.py` | Training, validation, checkpoint selection, history, plots, and final test evaluation |
+| `src/evaluate.py` | Metrics, per-class reports, checkpoint metadata, and confusion-matrix artifacts |
+| `src/app.py` | Side-by-side original-versus-DIP Gradio inference |
 | `ImageEnhancement.py` | Compatibility entrypoint for the earlier project layout |
 
 ## Digital image-processing path
@@ -76,7 +82,7 @@ The optional DIP transform applies:
 4. morphological cleanup;
 5. masking of the enhanced image.
 
-The module also exposes Canny and Sobel edge-detection helpers for further experiments. The transformed image can be used during evaluation or toggled in the Gradio interface.
+The module also exposes Canny and Sobel edge-detection helpers for further experiments. Image shapes, edge methods, morphology kernels, iterations, masks, and PIL inputs are validated before OpenCV operations run.
 
 ## Quick start
 
@@ -120,7 +126,11 @@ Useful options include:
 --learning-rate
 --weight-decay
 --label-smoothing
+--validation-size
+--seed
+--deterministic
 --checkpoint
+--output-dir
 --plot
 ```
 
@@ -130,10 +140,14 @@ The best state dictionary is written to:
 models/best_resnet50_cifar10.pth
 ```
 
+The checkpoint contains the architecture identifier, format version, class order, best epoch, best validation accuracy, training configuration, and state dictionary. Training history is saved as JSON, and `--plot` saves a PNG instead of opening an interactive window.
+
 ## Evaluate
 
 ```bash
-python -m src.evaluate --checkpoint models/best_resnet50_cifar10.pth
+python -m src.evaluate \
+  --checkpoint models/best_resnet50_cifar10.pth \
+  --output-dir outputs/evaluation
 ```
 
 The command evaluates the same checkpoint twice:
@@ -141,7 +155,12 @@ The command evaluates the same checkpoint twice:
 - the ordinary CIFAR-10 test set;
 - the test set passed through the DIP transform.
 
-Each evaluation prints accuracy, weighted F1, and a per-class classification report.
+Each evaluation prints accuracy, weighted F1, and a per-class classification report. It also saves:
+
+- `original_metrics.json` and `dip_metrics.json`;
+- original and DIP confusion matrices as CSV;
+- rendered confusion matrices as PNG;
+- `checkpoint_metadata.json` for provenance.
 
 ## Run the interface
 
@@ -149,21 +168,22 @@ Each evaluation prints accuracy, weighted F1, and a per-class classification rep
 python -m src.app --checkpoint models/best_resnet50_cifar10.pth
 ```
 
-The interface accepts an image, optionally applies DIP preprocessing, and returns the three most likely CIFAR-10 classes.
+The interface accepts one image and returns two top-three prediction sets side by side: the original input and the same input after DIP preprocessing.
 
-If the checkpoint is missing, the app surfaces a clear error instead of failing silently.
+If the checkpoint is missing or belongs to an incompatible architecture, the app surfaces a clear error instead of failing silently. Compatible checkpoint validation accuracy is displayed in the interface description.
 
 ## Verification
 
 Run the repository check locally:
 
 ```bash
-pytest tests/syntax_check.py
+python -m pip install -r requirements-ci.txt
+pytest -q
 ```
 
-This check compiles the Python modules and compatibility entrypoint. It is intentionally a syntax and import-structure safeguard, not a full model-training test suite.
+The lightweight suite compiles every Python file and tests deterministic splitting, split isolation, DIP shape and type preservation, both edge detectors, invalid edge modes, morphology validation, and PIL conversion. It does not download CIFAR-10, initialize ResNet-50, or require a GPU.
 
-The GitHub Actions workflow runs the same check with Python 3.11 on pushes and pull requests to `main`.
+GitHub Actions runs the same 13 tests with Python 3.10 and 3.12 on pushes and pull requests to `main`.
 
 ## Repository map
 
@@ -172,7 +192,7 @@ cifar10-image-classifier/
 ├── .github/workflows/python-ci.yml
 ├── assets/readme-banner.svg
 ├── models/.gitkeep
-├── results/.gitkeep
+├── outputs/.gitkeep
 ├── src/
 │   ├── app.py
 │   ├── config.py
@@ -181,11 +201,17 @@ cifar10-image-classifier/
 │   ├── dip.py
 │   ├── evaluate.py
 │   ├── model.py
+│   ├── reproducibility.py
+│   ├── splits.py
 │   └── train.py
-├── tests/syntax_check.py
+├── tests/
+│   ├── syntax_check.py
+│   ├── test_dip.py
+│   └── test_splits.py
 ├── ImageEnhancement.py
 ├── LICENSE
 ├── README.md
+├── requirements-ci.txt
 └── requirements.txt
 ```
 
@@ -193,10 +219,11 @@ cifar10-image-classifier/
 
 - CIFAR-10 images are only 32 × 32 pixels, so the result should not be treated as evidence of real-world image performance.
 - The trained checkpoint is excluded from Git because model artifacts can be large.
-- Final raw-versus-DIP metrics need to be reproduced and published from the refactored pipeline.
-- Functional tests for preprocessing and inference still need to be added.
+- Legacy state-dictionary checkpoints from the original ImageNet-shaped stem are not compatible with the current CIFAR-adapted architecture.
+- Final raw-versus-DIP metrics need to be reproduced and published from the current split and checkpoint format.
+- Lightweight CI validates preprocessing and deterministic data logic, but full model tests still require a PyTorch environment.
 
-The next meaningful improvements are a reproducible evaluation report, confusion matrix, prediction examples, focused unit tests, and an exported ONNX model.
+The next meaningful improvements are publishing a complete v2 evaluation run, adding prediction examples, testing checkpoint round trips in a CPU PyTorch job, calibrating confidence, and exporting an ONNX model.
 
 ## License
 
