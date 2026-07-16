@@ -1,9 +1,8 @@
 torch
 torchvision
 gradio
-opencv-python
+opencv-python-headless
 scikit-learn
 matplotlib
 numpy
 pillow
-pytest
