@@ -1,40 +1,179 @@
-# CIFAR-10 Image Classifier with DIP Enhancement and Gradio UI
+<p align="center">
+  <img src="./assets/readme-banner.svg" width="100%" alt="CIFAR-10 Image Classifier" />
+</p>
 
-A modular computer vision project that fine-tunes a ResNet-50 model on CIFAR-10 and compares standard classification with Digital Image Processing (DIP) enhanced inputs.
+<p align="center">
+  <a href="https://github.com/MerveilleDivine/Image_Classifier/actions/workflows/python-ci.yml">
+    <img src="https://github.com/MerveilleDivine/Image_Classifier/actions/workflows/python-ci.yml/badge.svg" alt="Python CI" />
+  </a>
+</p>
 
-This project began as a Computer Vision course project and is being refactored into a cleaner ML engineering portfolio project with separate training, evaluation, preprocessing, model, and Gradio inference modules.
+# CIFAR-10 Image Classifier
 
----
+A modular computer-vision project that fine-tunes ResNet-50 on CIFAR-10 and compares ordinary test images with inputs transformed through a digital image-processing pipeline.
 
-## Highlights
+The project began as a Computer Vision course experiment. I later separated the original script into distinct modules for configuration, data loading, image processing, model construction, training, evaluation, and Gradio inference.
 
-- Fine-tunes a pretrained ResNet-50 model on CIFAR-10.
-- Uses torchvision augmentation and ImageNet normalization.
-- Includes DIP preprocessing with histogram equalization, segmentation, edge detection, and morphology helpers.
-- Evaluates accuracy, weighted F1, and classification reports.
-- Provides a Gradio interface for interactive prediction.
-- Keeps training, evaluation, and app launch separate for better maintainability.
+## Project status
 
----
-
-## Current Result
-
-| Experiment | Result |
-|---|---:|
-| Best validation accuracy | 84.27% |
+| Item | Current state |
+|---|---|
 | Dataset | CIFAR-10 |
-| Model | Fine-tuned ResNet-50 |
+| Model | ResNet-50 with ImageNet initialization |
+| Best recorded validation accuracy | **84.27% after 39 epochs** |
+| Evaluation | Accuracy, weighted F1, and per-class report |
+| Interactive inference | Gradio, with optional DIP preprocessing |
+| Checkpoint | Not committed; train locally or provide a compatible checkpoint |
+| Verification | Python compilation check through pytest and GitHub Actions |
 
-The original project reached a best validation accuracy of **84.27%** after 39 epochs. More detailed raw-vs-DIP evaluation metrics should be added after rerunning the refactored pipeline.
+The 84.27% figure belongs to the original recorded experiment. The refactored pipeline is ready to rerun, but final raw-versus-DIP metrics have not yet been published from that rerun.
 
----
+## What the pipeline does
 
-## Project Structure
+- downloads and prepares CIFAR-10;
+- augments training images with crop, flip, colour, rotation, affine, AutoAugment, and random erasing transforms;
+- applies ImageNet normalization;
+- fine-tunes the later ResNet-50 layers and classification head;
+- saves the best checkpoint by validation accuracy;
+- evaluates the best checkpoint on ordinary and DIP-transformed test sets;
+- reports accuracy, weighted F1, and per-class metrics;
+- serves top-three predictions through a Gradio interface.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[CIFAR-10] --> B[Data loaders]
+    B --> C[ResNet-50 training]
+    C --> D[Best checkpoint]
+    D --> E[Evaluation]
+    D --> F[Gradio inference]
+    B --> G[DIP transform]
+    G --> E
+    G --> F
+```
+
+Responsibilities are kept separate so training does not depend on the UI and image-processing experiments do not become hidden inside the model code.
+
+| Module | Responsibility |
+|---|---|
+| `src/config.py` | Shared paths, class names, and training defaults |
+| `src/data_loaders.py` | CIFAR-10 datasets, augmentation, normalization, and loaders |
+| `src/dip.py` | Enhancement, segmentation, edge detection, and morphology helpers |
+| `src/model.py` | ResNet-50 construction and checkpoint loading |
+| `src/train.py` | Training loop, scheduling, checkpoint selection, and final evaluation |
+| `src/evaluate.py` | Accuracy, weighted F1, and classification reports |
+| `src/app.py` | Gradio prediction interface |
+| `ImageEnhancement.py` | Compatibility entrypoint for the earlier project layout |
+
+## Digital image-processing path
+
+The optional DIP transform applies:
+
+1. Gaussian blur;
+2. histogram equalization in YUV colour space;
+3. Otsu threshold-based segmentation;
+4. morphological cleanup;
+5. masking of the enhanced image.
+
+The module also exposes Canny and Sobel edge-detection helpers for further experiments. The transformed image can be used during evaluation or toggled in the Gradio interface.
+
+## Quick start
+
+```bash
+git clone https://github.com/MerveilleDivine/Image_Classifier.git
+cd Image_Classifier
+
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+On Windows, activate the environment with:
+
+```powershell
+.venv\Scripts\activate
+```
+
+For GPU training, install the PyTorch build that matches your CUDA environment before running the project.
+
+## Train
+
+Run the configured training pipeline:
+
+```bash
+python -m src.train
+```
+
+Run a short verification experiment:
+
+```bash
+python -m src.train --epochs 1 --batch-size 64 --num-workers 0
+```
+
+Useful options include:
+
+```text
+--epochs
+--batch-size
+--num-workers
+--learning-rate
+--weight-decay
+--label-smoothing
+--checkpoint
+--plot
+```
+
+The best state dictionary is written to:
+
+```text
+models/best_resnet50_cifar10.pth
+```
+
+## Evaluate
+
+```bash
+python -m src.evaluate --checkpoint models/best_resnet50_cifar10.pth
+```
+
+The command evaluates the same checkpoint twice:
+
+- the ordinary CIFAR-10 test set;
+- the test set passed through the DIP transform.
+
+Each evaluation prints accuracy, weighted F1, and a per-class classification report.
+
+## Run the interface
+
+```bash
+python -m src.app --checkpoint models/best_resnet50_cifar10.pth
+```
+
+The interface accepts an image, optionally applies DIP preprocessing, and returns the three most likely CIFAR-10 classes.
+
+If the checkpoint is missing, the app surfaces a clear error instead of failing silently.
+
+## Verification
+
+Run the repository check locally:
+
+```bash
+pytest tests/syntax_check.py
+```
+
+This check compiles the Python modules and compatibility entrypoint. It is intentionally a syntax and import-structure safeguard, not a full model-training test suite.
+
+The GitHub Actions workflow runs the same check with Python 3.11 on pushes and pull requests to `main`.
+
+## Repository map
 
 ```text
 Image_Classifier/
+├── .github/workflows/python-ci.yml
+├── assets/readme-banner.svg
+├── models/.gitkeep
+├── results/.gitkeep
 ├── src/
-│   ├── __init__.py
 │   ├── app.py
 │   ├── config.py
 │   ├── data_loaders.py
@@ -43,127 +182,26 @@ Image_Classifier/
 │   ├── evaluate.py
 │   ├── model.py
 │   └── train.py
-├── models/
-│   └── .gitkeep
-├── results/
-│   └── .gitkeep
+├── tests/syntax_check.py
 ├── ImageEnhancement.py
 ├── LICENSE
 ├── README.md
-├── requirements.txt
-└── .gitignore
+└── requirements.txt
 ```
 
-> `ImageEnhancement.py` is now a compatibility entrypoint. New development should use the modules inside `src/`.
+## Limitations and next work
 
----
+- CIFAR-10 images are only 32 × 32 pixels, so the result should not be treated as evidence of real-world image performance.
+- The trained checkpoint is excluded from Git because model artifacts can be large.
+- Final raw-versus-DIP metrics need to be reproduced and published from the refactored pipeline.
+- Functional tests for preprocessing and inference still need to be added.
 
-## Installation
-
-```bash
-git clone https://github.com/MerveilleDivine/Image_Classifier.git
-cd Image_Classifier
-pip install -r requirements.txt
-```
-
-For GPU training, install a PyTorch build that matches your CUDA setup from the official PyTorch instructions.
-
----
-
-## Train
-
-```bash
-python -m src.train
-```
-
-Optional quick test run:
-
-```bash
-python -m src.train --epochs 1 --batch-size 64
-```
-
-The best checkpoint is saved to:
-
-```text
-models/best_resnet50_cifar10.pth
-```
-
----
-
-## Evaluate
-
-```bash
-python -m src.evaluate --checkpoint models/best_resnet50_cifar10.pth
-```
-
-The evaluation command reports accuracy, weighted F1, and a per-class classification report on both the original and DIP-enhanced CIFAR-10 test sets.
-
----
-
-## Run the Gradio App
-
-```bash
-python -m src.app --checkpoint models/best_resnet50_cifar10.pth
-```
-
-Or use the legacy compatibility entrypoint:
-
-```bash
-python ImageEnhancement.py
-```
-
-If the checkpoint is missing, the app now shows a clear error instead of failing silently.
-
----
-
-## DIP Pipeline
-
-The preprocessing module includes:
-
-- Gaussian blur
-- Histogram equalization
-- Otsu threshold-based segmentation
-- Morphological cleanup
-- Canny or Sobel edge detection helpers
-
-The DIP transform can be used during evaluation or toggled in the Gradio app.
-
----
-
-## Engineering Notes
-
-This refactor intentionally separates responsibilities:
-
-| Module | Responsibility |
-|---|---|
-| `src/config.py` | shared paths, constants, class names, training defaults |
-| `src/dip.py` | image enhancement and segmentation helpers |
-| `src/data_loaders.py` | CIFAR-10 datasets, transforms, and loaders |
-| `src/model.py` | ResNet-50 construction and checkpoint loading |
-| `src/train.py` | training loop and checkpoint saving |
-| `src/evaluate.py` | evaluation metrics and reports |
-| `src/app.py` | Gradio inference UI |
-
----
-
-## Limitations
-
-- CIFAR-10 images are low-resolution, so real-world image performance may differ.
-- The trained checkpoint is not committed to GitHub because model artifacts can be large.
-- Raw-vs-DIP comparison metrics should be rerun and documented after the refactor.
-
----
-
-## Future Improvements
-
-- Add lightweight unit tests for DIP functions and inference transforms.
-- Add a Python CI workflow for syntax checks.
-- Export the model to ONNX.
-- Add CSV/JSON evaluation reports.
-- Add confusion matrix and prediction-sample images to the README.
-
----
+The next meaningful improvements are a reproducible evaluation report, confusion matrix, prediction examples, focused unit tests, and an exported ONNX model.
 
 ## License
 
-This repository is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+Licensed under the [MIT License](LICENSE).
+
+## Technology
+
+`Python` · `PyTorch` · `torchvision` · `OpenCV` · `scikit-learn` · `Gradio`
