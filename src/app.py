@@ -8,8 +8,8 @@ import torch.nn.functional as F
 from torchvision import transforms
 
 from .config import CHECKPOINT_PATH, CIFAR10_CLASSES, IMAGE_SIZE, IMAGENET_MEAN, IMAGENET_STD
-from .dip import transform_pil
 from .model import build_inference_model, checkpoint_metadata
+from .preprocessing import prepare_image
 
 
 def build_infer_transform():
@@ -42,8 +42,8 @@ def create_predict_fn(checkpoint_path=CHECKPOINT_PATH):
         if image is None:
             raise gr.Error("Please upload an image first.")
 
-        raw_predictions = _classify(model, image, infer_transform, device)
-        dip_predictions = _classify(model, transform_pil(image), infer_transform, device)
+        raw_predictions = _classify(model, prepare_image(image), infer_transform, device)
+        dip_predictions = _classify(model, prepare_image(image, apply_dip=True), infer_transform, device)
         return raw_predictions, dip_predictions
 
     return predict

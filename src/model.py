@@ -7,6 +7,7 @@ import torch
 import torch.nn as nn
 from torchvision import models
 
+from .checkpoints import validate_checkpoint_payload
 from .config import (
     CHECKPOINT_FORMAT_VERSION,
     CHECKPOINT_PATH,
@@ -68,10 +69,7 @@ def save_checkpoint(
 
 
 def _load_payload(checkpoint: Path, map_location):
-    try:
-        return torch.load(str(checkpoint), map_location=map_location, weights_only=True)
-    except TypeError:
-        return torch.load(str(checkpoint), map_location=map_location)
+    return torch.load(str(checkpoint), map_location=map_location, weights_only=True)
 
 
 def checkpoint_metadata(checkpoint_path=CHECKPOINT_PATH, map_location="cpu") -> dict[str, Any]:
@@ -79,9 +77,7 @@ def checkpoint_metadata(checkpoint_path=CHECKPOINT_PATH, map_location="cpu") -> 
     checkpoint = Path(checkpoint_path)
     if not checkpoint.exists():
         raise FileNotFoundError(f"Model checkpoint not found at {checkpoint}.")
-    payload = _load_payload(checkpoint, map_location=map_location)
-    if not isinstance(payload, dict) or "state_dict" not in payload:
-        return {"format_version": 1, "architecture": "legacy-resnet50-cifar10"}
+    payload = validate_checkpoint_payload(_load_payload(checkpoint, map_location=map_location))
     return {key: value for key, value in payload.items() if key != "state_dict"}
 
 
@@ -93,17 +89,8 @@ def load_checkpoint(model, checkpoint_path=CHECKPOINT_PATH, map_location="cpu"):
             "or place a compatible checkpoint in the models/ directory."
         )
 
-    payload = _load_payload(checkpoint, map_location=map_location)
-    if isinstance(payload, dict) and "state_dict" in payload:
-        architecture = payload.get("architecture")
-        if architecture != MODEL_ARCHITECTURE:
-            raise RuntimeError(
-                f"Checkpoint architecture '{architecture}' is incompatible with '{MODEL_ARCHITECTURE}'. "
-                "Train a new checkpoint with the current pipeline."
-            )
-        state_dict = payload["state_dict"]
-    else:
-        state_dict = payload
+    payload = validate_checkpoint_payload(_load_payload(checkpoint, map_location=map_location))
+    state_dict = payload["state_dict"]
 
     try:
         model.load_state_dict(state_dict)

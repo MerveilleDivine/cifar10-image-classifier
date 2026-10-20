@@ -13,6 +13,6 @@
     <rect x="252" width="34" height="34" fill="#FAFAFA"/><rect x="294" width="34" height="34" fill="#D4D4D4"/>
     <rect x="336" width="34" height="34" fill="#A3A3A3"/><rect x="378" width="34" height="34" fill="#737373"/>
   </g>
-  <text x="1136" y="224" text-anchor="end" fill="#FAFAFA" font-family="Inter, Arial, sans-serif" font-size="42" font-weight="700">84.27%</text>
-  <text x="1136" y="247" text-anchor="end" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" letter-spacing="2">BEST RECORDED VALIDATION ACCURACY</text>
+  <text x="1136" y="224" text-anchor="end" fill="#FAFAFA" font-family="Inter, Arial, sans-serif" font-size="32" font-weight="700">RAW / DIP</text>
+  <text x="1136" y="247" text-anchor="end" fill="#737373" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" letter-spacing="2">PREPROCESSING COMPARISON</text>
 </svg>
