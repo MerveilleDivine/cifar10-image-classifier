@@ -1,8 +1,4 @@
 <p align="center">
-  <img src="./assets/readme-banner.svg" width="100%" alt="CIFAR-10 Image Classifier" />
-</p>
-
-<p align="center">
   <a href="https://github.com/MerveilleDivine/cifar10-image-classifier/actions/workflows/python-ci.yml">
     <img src="https://github.com/MerveilleDivine/cifar10-image-classifier/actions/workflows/python-ci.yml/badge.svg" alt="Python CI" />
   </a>
